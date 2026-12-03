@@ -18,13 +18,10 @@ describe('storage page presentation', () => {
 		let callCount = 0;
 		let requestedPrefix = '';
 		const storage = {
-			getAllItems<T>(prefix: string) {
+			getAllItems(prefix: string) {
 				callCount += 1;
 				requestedPrefix = prefix;
-				return { secret_older: older, secret_newer: newer } as Record<
-					string,
-					T
-				>;
+				return { secret_older: older, secret_newer: newer };
 			},
 		};
 

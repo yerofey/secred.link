@@ -4,6 +4,7 @@ Run your own instance in **your Cloudflare account**. The app is a single Worker
 
 ## Prerequisites
 
+- Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ for the development tools.
 - [Bun](https://bun.sh) and [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (included as a devDependency; use `bunx wrangler`)
 - Cloudflare account with:
   - **Workers** (Paid recommended for Durable Objects at scale)

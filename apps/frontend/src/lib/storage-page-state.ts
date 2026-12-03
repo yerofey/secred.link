@@ -1,11 +1,11 @@
 import type { LocalSecret } from '@secred/shared';
 
 type StorageItemsReader = {
-	getAllItems<T>(prefix: string): Record<string, T>;
+	getAllItems(prefix: string): Record<string, LocalSecret>;
 };
 
 export function loadStorageItems(storage: StorageItemsReader) {
-	return Object.values(storage.getAllItems<LocalSecret>('secret_')).sort(
+	return Object.values(storage.getAllItems('secret_')).sort(
 		(a, b) => b.timestamp - a.timestamp,
 	);
 }
