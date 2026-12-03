@@ -66,11 +66,14 @@ const config = {
 			plugins: [tailwindcss as unknown as Plugin],
 		},
 	},
-	publicDir: resolve(__dirname, '../../public'),
+	publicDir: resolve(import.meta.dirname, '../../public'),
 	resolve: {
 		alias: {
-			'@': resolve(__dirname, './src'),
-			'@secred/shared': resolve(__dirname, '../../packages/shared/src'),
+			'@': resolve(import.meta.dirname, './src'),
+			'@secred/shared': resolve(
+				import.meta.dirname,
+				'../../packages/shared/src',
+			),
 		},
 	},
 } satisfies UserConfig;

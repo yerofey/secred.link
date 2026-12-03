@@ -50,6 +50,7 @@ wrangler.jsonc    Workers config (assets, DOs, R2, env vars)
 
 ## Prerequisites
 
+- Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ for the development tools.
 - [Bun](https://bun.sh) (package manager and test runner)
 - [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (installed via project devDependencies; use `bunx wrangler` or `npx wrangler` if needed)
 
