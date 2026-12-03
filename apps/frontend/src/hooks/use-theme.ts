@@ -17,7 +17,7 @@ export const useTheme = () => {
 		document.documentElement.classList.toggle('dark', theme === 'dark');
 		document
 			.querySelector('meta[name="theme-color"]')
-			?.setAttribute('content', theme === 'dark' ? '#171b20' : '#f7f5ef');
+			?.setAttribute('content', theme === 'dark' ? '#191b1f' : '#f9f8f5');
 		localStorage.setItem('theme', theme);
 	}, [theme]);
 

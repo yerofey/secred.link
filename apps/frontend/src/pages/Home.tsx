@@ -29,6 +29,7 @@ import { buildSecretOptionsSummary } from '@/lib/secret-options-summary';
 import { devMeasureAsync } from '@/lib/secret-submit-perf';
 import { saveLocalSecret } from '@/lib/storage';
 import { cn } from '@/lib/utils';
+import '@/composer.css';
 
 const HomeEditorField = lazy(() =>
 	import('@/components/HomeEditorField').then((m) => ({
@@ -47,7 +48,7 @@ function formatBytes(n: number): string {
 }
 
 export function Home() {
-	const { t, timeUnit } = useI18n();
+	const { t, timeUnit, locale } = useI18n();
 	const navigate = useNavigate();
 	const [apiStatus, setApiStatus] = useState<ApiStatus>('pending');
 	const [rawEditing, setRawEditing] = useState(false);
@@ -190,138 +191,134 @@ export function Home() {
 
 	return (
 		<form
-			className="page-shell home-page pb-6"
+			className="compose-page"
 			onSubmit={(event) => {
 				event.preventDefault();
 				void submitBindings.onSubmit();
 			}}
 		>
-			<div className="page-intro home-page-intro mx-auto max-w-3xl pt-2 sm:pt-4">
-				<h1 className="page-title">{t('home.title')}</h1>
-				<p className="page-subtitle">{t('home.reassurance')}</p>
-			</div>
-			<div className="home-form-surface mx-auto w-full">
-				<div className="home-composer-grid">
-					<div className="home-editor-column">
-						<Suspense
-							fallback={
+			<header className="compose-intro">
+				<h1>{t('home.title')}</h1>
+				<p>{t('home.reassurance')}</p>
+			</header>
+			<div className="compose-grid">
+				<div className="compose-writing">
+					<Suspense
+						fallback={
+							<div className="compose-editor animate-pulse" aria-hidden />
+						}
+					>
+						<HomeEditorField
+							content={content}
+							onContentChange={setContent}
+							rawEditing={rawEditing}
+							onRawEditingChange={setRawEditing}
+							richEditor={richEditor}
+							onRichEditor={setRichEditor}
+							textareaRef={textareaRef}
+							t={t}
+							footer={
 								<div
-									className="min-h-0 flex-1 animate-pulse rounded-[1.6rem] border border-input/40 bg-surface-muted/40"
-									aria-hidden
-								/>
-							}
-						>
-							<HomeEditorField
-								content={content}
-								onContentChange={setContent}
-								rawEditing={rawEditing}
-								onRawEditingChange={setRawEditing}
-								richEditor={richEditor}
-								onRichEditor={setRichEditor}
-								textareaRef={textareaRef}
-								t={t}
-								footer={
-									<div
-										className="secret-editor-footer"
-										data-layout={footerLayout}
-									>
-										<input
-											ref={attachmentInputRef}
-											type="file"
-											className="sr-only"
-											id="secret-attachment"
-											onChange={(event) => {
-												const file = event.target.files?.[0];
-												setAttachment(file ?? null);
-											}}
-										/>
-										<div className="secret-editor-footer__main">
-											<label
-												htmlFor="secret-attachment"
-												className="dock-action"
-											>
-												<Paperclip className="size-4" />
-												<span>{t('home.form.attach')}</span>
-											</label>
-											{attachment ? (
-												<span
-													className={cn(
-														'file-chip',
-														attachmentTooLarge && 'file-chip--danger',
-													)}
-												>
-													<FileText className="size-4" />
-													<span className="file-chip__text">
-														<span className="file-chip__name">
-															{attachment.name}
-														</span>
-														<span className="file-chip__meta">
-															{formatBytes(attachment.size)}
-														</span>
-													</span>
-													<button
-														type="button"
-														aria-label={t('home.form.remove_file')}
-														onClick={() => {
-															setAttachment(null);
-															if (attachmentInputRef.current) {
-																attachmentInputRef.current.value = '';
-															}
-														}}
-													>
-														<X className="size-4" />
-													</button>
-												</span>
-											) : null}
-										</div>
-										<div className="secret-editor-footer__meta">
+									className="secret-editor-footer"
+									data-layout={footerLayout}
+								>
+									<input
+										ref={attachmentInputRef}
+										type="file"
+										hidden
+										id="secret-attachment"
+										onChange={(event) => {
+											const file = event.target.files?.[0];
+											setAttachment(file ?? null);
+										}}
+									/>
+									<div className="secret-editor-footer__main">
+										<button
+											type="button"
+											onClick={() => attachmentInputRef.current?.click()}
+											className="dock-action"
+										>
+											<Paperclip className="size-4" />
+											<span>{t('home.form.attach')}</span>
+										</button>
+										{attachment ? (
 											<span
 												className={cn(
-													'editor-count',
-													isNearMaxLength && 'editor-count--warn',
-													isAtMaxLength && 'editor-count--max',
+													'file-chip',
+													attachmentTooLarge && 'file-chip--danger',
 												)}
 											>
-												{content.length}/{MAX_SECRET_LENGTH}{' '}
-												{t('home.form.characters')}
+												<FileText className="size-4" />
+												<span className="file-chip__text">
+													<span className="file-chip__name">
+														{attachment.name}
+													</span>
+													<span className="file-chip__meta">
+														{formatBytes(attachment.size)}
+													</span>
+												</span>
+												<button
+													type="button"
+													aria-label={t('home.form.remove_file')}
+													onClick={() => {
+														setAttachment(null);
+														if (attachmentInputRef.current) {
+															attachmentInputRef.current.value = '';
+														}
+													}}
+												>
+													<X className="size-4" />
+												</button>
 											</span>
-										</div>
-										{attachmentTooLarge ? (
-											<p className="secret-editor-footer__error">
-												{t('home.form.file_too_large')}
-											</p>
 										) : null}
 									</div>
-								}
-							/>
-						</Suspense>
-					</div>
-					<aside
-						className="side-rail"
-						aria-label={t('home.form.options_summary')}
-					>
-						<SecretOptionsPanel
-							password={password}
-							onPasswordChange={setPassword}
-							lifetime={lifetime}
-							onLifetimeChange={setLifetime}
-							isBurnable={isBurnable}
-							onBurnableChange={setIsBurnable}
-							summary={compactSummary}
+									<div className="secret-editor-footer__meta">
+										<span
+											className={cn(
+												'editor-count',
+												isNearMaxLength && 'editor-count--warn',
+												isAtMaxLength && 'editor-count--max',
+											)}
+										>
+											{content.length.toLocaleString(locale)} /{' '}
+											{MAX_SECRET_LENGTH.toLocaleString(locale)}{' '}
+											{t('home.form.characters')}
+										</span>
+									</div>
+									{attachmentTooLarge ? (
+										<p className="secret-editor-footer__error">
+											{t('home.form.file_too_large')}
+										</p>
+									) : null}
+								</div>
+							}
 						/>
-						<SecretCreateAction
-							apiStatus={apiStatus}
-							hasPayload={hasPayload}
-							isSubmitting={isSubmitting}
-							submitPhase={submitPhase}
-							attachmentTooLarge={attachmentTooLarge}
-							hasSubmitError={hasSubmitError}
-							summary={compactSummary}
-							onRetryHealth={() => void checkHealth()}
-							onRetrySubmit={submitBindings.onRetrySubmit}
-						/>
-					</aside>
+					</Suspense>
 				</div>
+				<aside
+					className="compose-settings"
+					aria-label={t('home.form.options_summary')}
+				>
+					<SecretOptionsPanel
+						password={password}
+						onPasswordChange={setPassword}
+						lifetime={lifetime}
+						onLifetimeChange={setLifetime}
+						isBurnable={isBurnable}
+						onBurnableChange={setIsBurnable}
+						summary={compactSummary}
+					/>
+					<SecretCreateAction
+						apiStatus={apiStatus}
+						hasPayload={hasPayload}
+						isSubmitting={isSubmitting}
+						submitPhase={submitPhase}
+						attachmentTooLarge={attachmentTooLarge}
+						hasSubmitError={hasSubmitError}
+						onRetryHealth={() => void checkHealth()}
+						onRetrySubmit={submitBindings.onRetrySubmit}
+					/>
+				</aside>
 			</div>
 		</form>
 	);

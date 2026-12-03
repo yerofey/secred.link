@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import type { Locale } from '@secred/shared';
+import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LocaleSelect } from '../apps/frontend/src/components/LocaleSelect';
 import { I18nProvider } from '../apps/frontend/src/lib/i18n';
@@ -9,7 +10,7 @@ const originalLocalStorage = Object.getOwnPropertyDescriptor(
 	'localStorage',
 );
 
-function renderLocaleSelect(locale: Locale): string {
+function renderLocaleSelect(locale: Locale) {
 	Object.defineProperty(globalThis, 'localStorage', {
 		configurable: true,
 		value: {
@@ -18,11 +19,14 @@ function renderLocaleSelect(locale: Locale): string {
 		},
 	});
 
-	return renderToStaticMarkup(
+	const markup = renderToStaticMarkup(
 		<I18nProvider>
 			<LocaleSelect />
 		</I18nProvider>,
 	);
+	const select = JSDOM.fragment(markup).querySelector('select');
+	if (!select) throw new Error('Expected a native language picker');
+	return select;
 }
 
 afterAll(() => {
@@ -34,30 +38,25 @@ afterAll(() => {
 });
 
 describe('LocaleSelect', () => {
-	test('shows the active English code and native-name options', () => {
-		const markup = renderLocaleSelect('en');
-
-		expect(markup).toContain('>EN</span>');
-		expect(markup).toContain('aria-label="Language"');
-		expect(markup).toMatch(
-			/<option[^>]*value="en"[^>]*lang="en"[^>]*>English<\/option>/,
-		);
-		expect(markup).toMatch(
-			/<option[^>]*value="ru"[^>]*lang="ru"[^>]*>Русский<\/option>/,
-		);
+	test('shows the active English name', () => {
+		const select = renderLocaleSelect('en');
+		expect(select.selectedOptions[0]?.textContent).toBe('English');
+		expect(select.getAttribute('aria-label')).toBe('Language');
 	});
 
-	test('shows the active Russian code and translated accessible name', () => {
-		const markup = renderLocaleSelect('ru');
-
-		expect(markup).toContain('>RU</span>');
-		expect(markup).toContain('aria-label="Язык"');
+	test('shows the active Russian name and translated accessible name', () => {
+		const select = renderLocaleSelect('ru');
+		expect(select.selectedOptions[0]?.textContent).toBe('Русский');
+		expect(select.getAttribute('aria-label')).toBe('Язык');
 	});
 
-	test('extends the native select across the bordered shell', () => {
-		const markup = renderLocaleSelect('en');
-
-		expect(markup).toContain('-inset-px');
-		expect(markup).toContain('size-[calc(100%+2px)]');
+	test('tags both menu options with their own language', () => {
+		const select = renderLocaleSelect('en');
+		expect(
+			Array.from(select.options, (option) => [option.value, option.lang]),
+		).toEqual([
+			['en', 'en'],
+			['ru', 'ru'],
+		]);
 	});
 });

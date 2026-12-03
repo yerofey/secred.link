@@ -1,4 +1,4 @@
-import { PlusCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -15,7 +15,6 @@ type SecretCreateActionProps = {
 	submitPhase: SubmitPhase;
 	attachmentTooLarge: boolean;
 	hasSubmitError: boolean;
-	summary: string;
 	onRetryHealth: () => void;
 	onRetrySubmit: () => void;
 };
@@ -27,7 +26,6 @@ export function SecretCreateAction({
 	submitPhase,
 	attachmentTooLarge,
 	hasSubmitError,
-	summary,
 	onRetryHealth,
 	onRetrySubmit,
 }: SecretCreateActionProps) {
@@ -50,7 +48,6 @@ export function SecretCreateAction({
 					? `${t('home.form.phase_uploading_file')}…`
 					: `${t('home.form.creating')}…`;
 	const statusText = isSubmitting ? actionLabel : hint;
-	const showSummary = hasPayload && !attachmentTooLarge && summary.length > 0;
 
 	return (
 		<div className="secret-create-action">
@@ -84,8 +81,8 @@ export function SecretCreateAction({
 				className="secret-create-action__submit w-full"
 				disabled={viewState.disabled}
 			>
-				<PlusCircle aria-hidden />
 				{actionLabel}
+				<ArrowRight aria-hidden />
 			</Button>
 			<p
 				className={cn(
@@ -97,7 +94,6 @@ export function SecretCreateAction({
 				aria-atomic="true"
 			>
 				{statusText}
-				{showSummary ? ` · ${summary}` : ''}
 			</p>
 		</div>
 	);

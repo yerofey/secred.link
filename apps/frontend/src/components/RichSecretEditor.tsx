@@ -23,6 +23,7 @@ type RichSecretEditorProps = {
 	value: string;
 	onChange: (markdown: string) => void;
 	placeholder: string;
+	labelledBy?: string;
 	maxLength: number;
 	disabled?: boolean;
 	onEditor: (editor: Editor | null) => void;
@@ -33,6 +34,7 @@ export function RichSecretEditor({
 	value,
 	onChange,
 	placeholder,
+	labelledBy,
 	maxLength,
 	disabled,
 	onEditor,
@@ -76,6 +78,9 @@ export function RichSecretEditor({
 			content: markdownToHtml(value),
 			editorProps: {
 				attributes: {
+					role: 'textbox',
+					'aria-multiline': 'true',
+					...(labelledBy && { 'aria-labelledby': labelledBy }),
 					class: cn(
 						'rich-secret-prose min-h-0 flex-1 overflow-y-auto w-full px-4 py-4 text-base leading-relaxed text-foreground outline-none md:px-5 md:py-5 md:text-sm',
 						'[&_a]:break-all [&_blockquote]:border-l-2 [&_blockquote]:border-muted-foreground/40 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground',

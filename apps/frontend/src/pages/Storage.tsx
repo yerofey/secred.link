@@ -1,132 +1,136 @@
-import { Clock3, Inbox, Lock, Paperclip, Trash2, Unlock } from 'lucide-react';
+import {
+	Archive,
+	ArrowRight,
+	FileKey2,
+	Flame,
+	KeyRound,
+	LockKeyhole,
+	Paperclip,
+	Plus,
+	Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n';
 import { secretStorage } from '@/lib/storage';
 import { loadStorageItems } from '@/lib/storage-page-state';
-import { relativeTime } from '@/lib/time';
 
 export function Storage() {
-	const { t } = useI18n();
+	const { locale, t } = useI18n();
 	const [items, setItems] = useState(() => loadStorageItems(secretStorage()));
-
-	const refresh = () => {
-		setItems(loadStorageItems(secretStorage()));
-	};
+	const dateFormat = new Intl.DateTimeFormat(locale, {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	});
 
 	const clear = () => {
-		secretStorage().removeAllItems('secret_');
-		refresh();
+		if (window.confirm(t('storage.clear_confirm'))) {
+			const storage = secretStorage();
+			storage.removeAllItems('secret_');
+			setItems(loadStorageItems(storage));
+		}
 	};
 
 	return (
-		<div className="page-shell mx-auto max-w-5xl">
-			<div className="page-intro mx-auto max-w-2xl pt-2 sm:pt-6">
-				<span className="page-kicker">Secred</span>
+		<div className="page-shell mx-auto w-full max-w-5xl">
+			<header className="grid gap-3">
 				<h1 className="page-title">{t('storage.title')}</h1>
-				{items.length > 0 ? (
-					<p className="page-subtitle">{t('storage.on_device')}.</p>
-				) : null}
-			</div>
-			{items.length > 0 ? (
-				<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-					{items.map((item) => (
-						<Link
-							key={item.sid}
-							to={{ pathname: '/view', hash: item.keys.accessKey }}
-						>
-							<Card className="h-full rounded-[1.8rem] transition-transform duration-200 hover:-translate-y-1 hover:bg-accent/15">
-								<CardHeader className="gap-4">
-									<div className="flex items-start justify-between gap-4">
-										<div className="grid gap-2">
-											<span className="section-label">
+				<p className="page-subtitle">{t('storage.on_device')}</p>
+			</header>
+			{items.length ? (
+				<div className="grid gap-4">
+					<ul className="divide-y divide-border rounded-xl border bg-surface">
+						{items.map((item) => (
+							<li key={item.sid}>
+								<Link
+									className="group flex min-h-20 items-center gap-3 rounded-xl px-4 py-4 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-ring sm:gap-5 sm:px-6"
+									to={{ pathname: '/view', hash: item.keys.accessKey }}
+								>
+									<FileKey2
+										aria-hidden
+										className="size-5 shrink-0 text-primary"
+									/>
+									<div className="min-w-0 grow">
+										<div className="flex flex-wrap items-baseline gap-x-2">
+											<span className="font-semibold">
 												{t('common.secret')}
 											</span>
-											<CardTitle className="text-xl">
-												{t('common.secret')}
-											</CardTitle>
+											<span className="font-mono text-xs text-muted-foreground">
+												#{item.sid.slice(0, 8)}
+											</span>
 										</div>
-										<div className="flex size-11 items-center justify-center rounded-2xl bg-surface-muted/70">
-											{item.hasPassword ? (
-												<Lock className="size-4" />
-											) : (
-												<Unlock className="size-4" />
+										<div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+											<span>{dateFormat.format(item.timestamp)}</span>
+											<span className="inline-flex items-center gap-1.5">
+												{item.hasPassword ? (
+													<LockKeyhole aria-hidden className="size-3.5" />
+												) : null}
+												{t(
+													item.hasPassword
+														? 'storage.protected'
+														: 'storage.not_protected',
+												)}
+											</span>
+											{item.isBurnable && (
+												<span className="inline-flex items-center gap-1.5">
+													<Flame aria-hidden className="size-3.5" />
+													{t('home.form.burnable')}
+												</span>
 											)}
+											{item.attachmentCount ? (
+												<span className="inline-flex items-center gap-1">
+													<Paperclip aria-hidden className="size-3.5" />
+													<span className="sr-only">
+														{t('storage.attachments')}
+													</span>
+													{item.attachmentCount}
+												</span>
+											) : null}
 										</div>
 									</div>
-								</CardHeader>
-								<CardContent className="grid gap-4 text-sm text-muted-foreground">
-									<div className="flex items-center gap-2">
-										{item.hasPassword ? (
-											<Lock className="size-4" />
-										) : (
-											<Unlock className="size-4" />
-										)}
-										<span>
-											{item.hasPassword
-												? t('storage.protected')
-												: t('storage.not_protected')}
-										</span>
-									</div>
-									<div className="flex items-center gap-2">
-										<Clock3 className="size-4" />
-										<span>{relativeTime(item.timestamp)}</span>
-									</div>
-									{item.attachmentCount && item.attachmentCount > 0 ? (
-										<div className="flex items-center gap-2">
-											<Paperclip className="size-4" />
-											<span>
-												{item.attachmentCount}{' '}
-												{item.attachmentCount === 1
-													? t('storage.attachment')
-													: t('storage.attachments')}
-											</span>
-										</div>
-									) : null}
-								</CardContent>
-							</Card>
-						</Link>
-					))}
-				</div>
-			) : (
-				<div className="mx-auto grid w-full max-w-3xl gap-5">
-					<Card className="rounded-[2rem] border-dashed border-muted-foreground/25 bg-surface/70">
-						<CardContent className="flex flex-col items-center gap-5 px-6 py-14 text-center">
-							<div className="flex size-16 items-center justify-center rounded-[1.6rem] bg-muted/75">
-								<Inbox
-									className="size-7 text-muted-foreground"
-									strokeWidth={1.5}
-									aria-hidden
-								/>
-							</div>
-							<div className="grid max-w-sm gap-2">
-								<p className="text-base font-medium text-foreground">
-									{t('storage.empty')}
-								</p>
-								<p className="text-sm leading-relaxed text-muted-foreground">
-									{t('storage.on_device')}.
-								</p>
-								<p className="text-sm leading-relaxed text-muted-foreground">
-									{t('storage.empty_hint')}
-								</p>
-							</div>
-							<Button asChild size="sm">
-								<Link to="/">{t('storage.empty_cta')}</Link>
-							</Button>
-						</CardContent>
-					</Card>
-				</div>
-			)}
-			{items.length > 0 ? (
-				<div className="flex justify-center">
-					<Button type="button" variant="outline" size="sm" onClick={clear}>
-						<Trash2 />
+									<ArrowRight
+										aria-hidden
+										className="size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+									/>
+								</Link>
+							</li>
+						))}
+					</ul>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="justify-self-end"
+						onClick={clear}
+					>
+						<Trash2 aria-hidden />
 						{t('storage.clean')}
 					</Button>
 				</div>
-			) : null}
+			) : (
+				<section className="grid justify-items-start gap-5 rounded-xl border bg-surface p-6 sm:p-10">
+					<div
+						aria-hidden
+						className="relative flex size-16 items-center justify-center rounded-xl bg-accent text-primary"
+					>
+						<Archive className="size-8" strokeWidth={1.5} />
+						<KeyRound className="absolute -right-1 -bottom-1 size-7 rounded-full border-2 border-surface bg-primary p-1 text-primary-foreground" />
+					</div>
+					<div className="grid max-w-md gap-2">
+						<h2 className="text-xl font-semibold">{t('storage.empty')}</h2>
+						<p className="text-sm leading-relaxed text-muted-foreground">
+							{t('storage.empty_hint')}
+						</p>
+					</div>
+					<Button asChild>
+						<Link to="/">
+							<Plus aria-hidden />
+							{t('storage.empty_cta')}
+						</Link>
+					</Button>
+				</section>
+			)}
 		</div>
 	);
 }

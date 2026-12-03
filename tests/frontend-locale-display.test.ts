@@ -7,15 +7,13 @@ import en from '../apps/frontend/src/locales/en.json';
 import ru from '../apps/frontend/src/locales/ru.json';
 
 describe('locale display metadata', () => {
-	test('defines the compact code, label key, and language tag for every locale', () => {
+	test('defines the label key and language tag for every locale', () => {
 		expect(supportedLocales).toEqual(['en', 'ru']);
 		expect(localeDisplay.en).toEqual({
-			code: 'EN',
 			labelKey: 'common.locale_en',
 			lang: 'en',
 		});
 		expect(localeDisplay.ru).toEqual({
-			code: 'RU',
 			labelKey: 'common.locale_ru',
 			lang: 'ru',
 		});
