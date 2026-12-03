@@ -198,19 +198,8 @@ export function Home() {
 			}}
 		>
 			<header className="compose-intro">
-				<div>
-					<h1>{t('home.title')}</h1>
-					<p>{t('home.reassurance')}</p>
-				</div>
-				<img
-					className="home-note-art"
-					src="/img/sealed-note.webp"
-					srcSet="/img/sealed-note-small.webp 112w, /img/sealed-note.webp 384w"
-					sizes="(max-width: 639px) 56px, 192px"
-					alt=""
-					width="384"
-					height="256"
-				/>
+				<h1>{t('home.title')}</h1>
+				<p>{t('home.reassurance')}</p>
 			</header>
 			<div className="compose-grid">
 				<div className="compose-writing">

@@ -3,10 +3,6 @@
 	margin-inline: auto;
 }
 .compose-intro {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1.5rem;
 	margin: 1.25rem 0 2.25rem;
 }
 .compose-intro h1 {
@@ -20,12 +16,6 @@
 	font-size: 1rem;
 	line-height: 1.6;
 	color: hsl(var(--muted-foreground));
-}
-.home-note-art {
-	width: clamp(8rem, 16vw, 12rem);
-	height: 8.5rem;
-	object-fit: contain;
-	margin-inline-end: 2rem;
 }
 .compose-grid {
 	display: grid;
@@ -435,9 +425,6 @@
 	.compose-editor {
 		min-height: 23rem;
 	}
-	.home-note-art {
-		margin-inline-end: 0;
-	}
 	.compose-controls {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -447,27 +434,14 @@
 }
 @media (max-width: 639px) {
 	.compose-intro {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0.5rem;
 		margin: 0 0 1.5rem;
 	}
 	.compose-modes button,
 	.dock-action {
 		min-height: 2.75rem;
 	}
-	.compose-intro > div {
-		display: contents;
-	}
 	.compose-intro p {
-		grid-column: 1 / -1;
-		margin-top: 0;
-		font-size: 1rem;
-	}
-	.home-note-art {
-		grid-area: 1 / 2;
-		width: 3.5rem;
-		height: 3rem;
+		margin-top: 0.5rem;
 	}
 	.compose-grid {
 		gap: 0.9rem;
@@ -529,9 +503,6 @@
 	}
 }
 @media (max-width: 380px) {
-	.home-note-art {
-		display: none;
-	}
 	.compose-editor-heading {
 		gap: 0.4rem;
 	}
