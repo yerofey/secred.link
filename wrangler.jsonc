@@ -52,6 +52,31 @@
 		"VERSION_PREFIX": "1",
 		"TEST_STRING": "w4KPFgvgr4"
 	},
+	"previews": {
+		"r2_buckets": [
+			{
+				"binding": "ATTACHMENTS",
+				"bucket_name": "secred-attachments-preview"
+			}
+		],
+		"durable_objects": {
+			"bindings": [
+				{ "name": "SECRETS", "class_name": "SecretObject" },
+				{ "name": "METRICS", "class_name": "MetricsObject" }
+			]
+		},
+		"ratelimits": [
+			{
+				"name": "API_RATE_LIMITER",
+				"namespace_id": "1003",
+				"simple": { "limit": 120, "period": 60 }
+			}
+		],
+		"vars": {
+			"ENVIRONMENT": "preview",
+			"VERSION_PREFIX": "1"
+		}
+	},
 	"env": {
 		// Bindings are not inherited — duplicate DO/R2/assets here so `wrangler dev --env development` works.
 		"development": {

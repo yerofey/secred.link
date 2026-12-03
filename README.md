@@ -159,6 +159,16 @@ wrangler deploy
 
 (`bun run deploy` runs a frontend build then `wrangler deploy` with the default environment.)
 
+### Pull request previews
+
+Cloudflare Workers Builds runs `bun run test && bun run build` from the repository root. The build includes the frontend bundle and typechecking for all workspaces. Pushes to `master` use `bun x wrangler deploy`. Pushes to other branches in the connected repository use `bun x wrangler preview`. Look for the **Workers Builds: secred-link** check and the preview URL on the pull request.
+
+The `previews` block in `wrangler.jsonc` supplies the preview bindings. Each branch gets fresh SQLite-backed `SECRETS` and `METRICS` Durable Object storage on its first deployment and keeps that storage across subsequent deployments. Static assets come from the branch build. There is no D1 binding. For incompatible schema changes, use the branch's own test data in its isolated Durable Objects. If a change introduces D1, give that branch a separate test database and apply its migrations there before deploying the preview.
+
+PRs share the `secred-attachments-preview` R2 bucket and rate-limit namespace `1003`, both separate from production. Use synthetic data. If a change needs to rewrite shared attachment data, provision a branch-specific test bucket and change `previews.r2_buckets` on that branch.
+
+Previews use a dedicated Workers Builds deployment token. Cloudflare's Workers Scripts permission is account-scoped for this user token, so preview builds are for trusted branches in this repository. Leave the preview build variables and secrets empty. The preview runtime omits `METRICS_TOKEN` and `MIGRATION_TOKEN`, so authenticated metrics access, metrics seeding, and legacy imports are disabled by default. To exercise those endpoints, set a test-only secret on the individual preview with `bun x wrangler preview secret put <NAME> --name <branch>`. Production custom-domain rules are outside the scope of the preview URL.
+
 ### Self-hosting
 
 To run your own Worker on Cloudflare (separate account, buckets, and rate-limit namespace), follow **[SELF_HOSTING.md](./SELF_HOSTING.md)**. Before deploy, run `bun run selfhost:check` to catch common `wrangler.jsonc` mistakes.
