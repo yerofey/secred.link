@@ -1,16 +1,15 @@
 import type { LocalSecret } from '@secred/shared';
 import {
 	Check,
-	Clipboard,
+	Copy,
 	Flame,
 	Link2,
 	LockKeyhole,
 	Paperclip,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useI18n } from '@/lib/i18n';
@@ -20,165 +19,145 @@ import {
 	type ResolvedManageState,
 } from '@/lib/manage-page-state';
 import { readLocalSecret } from '@/lib/storage';
-import { cn } from '@/lib/utils';
+import './secret-pages.css';
 
 export function ManageSecret() {
 	const { t } = useI18n();
-	const location = useLocation();
-	const sid = location.hash.slice(1);
+	const sid = useLocation().hash.slice(1);
 	const [resolvedState, setResolvedState] =
 		useState<ResolvedManageState<LocalSecret> | null>(null);
-	const [isCopied, setIsCopied] = useState(false);
-
+	const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>(
+		'idle',
+	);
+	const inputRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
-		setResolvedState({
-			sid,
-			secret: sid ? readLocalSecret(sid) : null,
-		});
-		setIsCopied(false);
+		setResolvedState({ sid, secret: sid ? readLocalSecret(sid) : null });
+		setCopyState('idle');
 	}, [sid]);
-
 	const secret = getCurrentManageSecret(sid, resolvedState);
-
 	const shareLink = secret?.keys.accessKey
 		? `${window.location.origin}/view#${secret.keys.accessKey}`
 		: '';
 
 	useEffect(() => {
-		if (!isCopied) {
-			return;
-		}
-		const timer = window.setTimeout(() => setIsCopied(false), 2600);
+		if (copyState !== 'copied') return;
+		const timer = window.setTimeout(() => setCopyState('idle'), 2600);
 		return () => window.clearTimeout(timer);
-	}, [isCopied]);
+	}, [copyState]);
 
-	const copy = async () => {
-		await navigator.clipboard.writeText(shareLink);
-		setIsCopied(true);
+	const copyLink = async () => {
+		try {
+			await navigator.clipboard.writeText(shareLink);
+			setCopyState('copied');
+		} catch {
+			inputRef.current?.focus();
+			inputRef.current?.select();
+			setCopyState('manual');
+		}
 	};
 
 	if (secret === undefined) {
 		return (
-			<div className="page-shell mx-auto max-w-3xl pt-10 text-center text-sm text-muted-foreground">
-				{t('common.loading')}...
+			<div className="secret-route" role="status">
+				{t('common.loading')}…
 			</div>
 		);
 	}
-
-	const introKeys = getManageIntroKeys(secret !== null);
-
+	const intro = getManageIntroKeys(secret !== null);
 	return (
-		<div className="page-shell mx-auto max-w-3xl pb-10">
-			<div className="page-intro mx-auto max-w-xl pt-2 sm:pt-6">
-				<span className="page-kicker">Secred</span>
-				<h1 className="page-title">{t(introKeys.titleKey)}</h1>
-				<p className="page-subtitle">{t(introKeys.subtitleKey)}</p>
-			</div>
+		<div className="secret-route">
+			<header className="secret-heading">
+				<h1 className="page-title">{t(intro.titleKey)}</h1>
+				<p>{t(intro.subtitleKey)}</p>
+			</header>
 			{secret ? (
-				<Card
-					className={cn(
-						'mx-auto w-full overflow-hidden rounded-[1.75rem] border-border/80',
-						'shadow-[0_22px_48px_hsl(var(--shadow-color)/0.09)]',
-					)}
-				>
-					<div
-						className="h-1 w-full bg-gradient-to-r from-primary via-accent to-primary/70"
-						aria-hidden
-					/>
-					<CardContent className="grid gap-6 p-6 sm:p-8">
-						<div className="flex flex-wrap items-center gap-2">
-							<span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-								<Link2 className="size-5" strokeWidth={2} />
-							</span>
-							<div className="flex min-w-0 flex-1 flex-wrap gap-2">
-								{secret.hasPassword ? (
-									<span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground">
-										<LockKeyhole className="size-3.5" aria-hidden />
+				<>
+					<section className="secret-panel" aria-labelledby="share-label">
+						<Label
+							id="share-label"
+							htmlFor="share-link"
+							className="secret-label"
+						>
+							<Link2 aria-hidden />
+							{t('manage.share_link')}
+						</Label>
+						<div className="secret-input-row">
+							<Input
+								ref={inputRef}
+								id="share-link"
+								value={shareLink}
+								readOnly
+								onFocus={(event) => event.currentTarget.select()}
+								className="min-w-0 font-mono text-sm"
+							/>
+							<Button onClick={() => void copyLink()}>
+								{copyState === 'copied' ? (
+									<Check aria-hidden />
+								) : (
+									<Copy aria-hidden />
+								)}
+								{t(
+									copyState === 'copied' ? 'manage.copied' : 'manage.copy_link',
+								)}
+							</Button>
+						</div>
+						<p
+							className={copyState === 'manual' ? 'secret-detail' : 'sr-only'}
+							role="status"
+						>
+							{copyState === 'manual'
+								? t('manage.manual_copy')
+								: copyState === 'copied'
+									? t('manage.copied')
+									: ''}
+						</p>
+						{secret.hasPassword ||
+						secret.isBurnable ||
+						secret.attachmentCount ? (
+							<ul className="secret-properties">
+								{secret.hasPassword && (
+									<li>
+										<LockKeyhole aria-hidden />
 										{t('manage.badge_password')}
-									</span>
-								) : null}
-								{secret.isBurnable ? (
-									<span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground">
-										<Flame className="size-3.5" aria-hidden />
+									</li>
+								)}
+								{secret.isBurnable && (
+									<li>
+										<Flame aria-hidden />
 										{t('manage.badge_burn')}
-									</span>
-								) : null}
-								{(secret.attachmentCount ?? 0) > 0 ? (
-									<span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground">
-										<Paperclip className="size-3.5" aria-hidden />
+									</li>
+								)}
+								{Boolean(secret.attachmentCount) && (
+									<li>
+										<Paperclip aria-hidden />
 										{t('manage.badge_attachment')}
-									</span>
-								) : null}
-							</div>
-						</div>
-
-						<div className="grid gap-3">
-							<Label
-								htmlFor="share-link"
-								className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
-							>
-								{t('manage.share_link')}
-							</Label>
-							<div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-								<Input
-									id="share-link"
-									readOnly
-									value={shareLink}
-									onFocus={(event) => event.currentTarget.select()}
-									className="h-12 min-h-12 min-w-0 flex-1 font-mono text-[0.8125rem] leading-normal text-foreground"
-								/>
-								<Button
-									type="button"
-									variant={isCopied ? 'secondary' : 'default'}
-									className="h-12 shrink-0 px-6 font-semibold sm:min-w-[10.5rem]"
-									onClick={() => void copy()}
-									aria-label={t('manage.copy_aria')}
-								>
-									{isCopied ? (
-										<>
-											<Check className="mr-2 size-4" aria-hidden />
-											{t('manage.copied')}
-										</>
-									) : (
-										<>
-											<Clipboard className="mr-2 size-4" aria-hidden />
-											{t('manage.copy_link')}
-										</>
-									)}
-								</Button>
-							</div>
-							<p className="text-sm leading-relaxed text-muted-foreground">
-								{t('manage.hint')}
-							</p>
-						</div>
-
-						<div className="flex flex-wrap gap-3 border-t border-border/60 pt-6">
-							<Button variant="outline" className="rounded-xl" asChild>
+									</li>
+								)}
+							</ul>
+						) : null}
+					</section>
+					<section className="secret-device">
+						<h2 className="secret-label">{t('manage.on_device')}</h2>
+						<p className="secret-detail">{t('manage.hint')}</p>
+						<div className="secret-actions">
+							<Button asChild variant="outline">
+								<Link to="/storage">{t('storage.title')}</Link>
+							</Button>
+							<Button asChild variant="ghost">
 								<Link to="/">{t('manage.create_another')}</Link>
 							</Button>
-							<Button
-								variant="ghost"
-								className="rounded-xl text-muted-foreground"
-								asChild
-							>
-								<Link to="/storage">{t('storage.title')}</Link>
-							</Button>
 						</div>
-					</CardContent>
-				</Card>
+					</section>
+				</>
 			) : (
-				<Card className="mx-auto w-full max-w-xl rounded-[1.75rem] border-dashed">
-					<CardContent className="grid gap-6 py-12 text-center">
-						<div className="flex flex-wrap justify-center gap-3">
-							<Button asChild>
-								<Link to="/">{t('manage.not_found_cta')}</Link>
-							</Button>
-							<Button variant="outline" asChild>
-								<Link to="/storage">{t('storage.title')}</Link>
-							</Button>
-						</div>
-					</CardContent>
-				</Card>
+				<div className="secret-actions">
+					<Button asChild>
+						<Link to="/">{t('manage.not_found_cta')}</Link>
+					</Button>
+					<Button variant="outline" asChild>
+						<Link to="/storage">{t('storage.title')}</Link>
+					</Button>
+				</div>
 			)}
 		</div>
 	);

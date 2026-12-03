@@ -9,26 +9,14 @@ import {
 	type ParsedSecretPayload,
 	parseDecryptedPayload,
 } from '@secred/shared';
-import {
-	CheckCircle2,
-	CloudOff,
-	LockKeyhole,
-	Trash2,
-	XCircle,
-} from 'lucide-react';
+import { Flame, LockKeyhole, MailOpen, Trash2, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SecretAttachmentCard } from '@/components/SecretAttachmentCard';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { api } from '@/lib/api';
+import { ApiRequestError, api } from '@/lib/api';
 import { isPreviewableImageMime } from '@/lib/attachmentPreview';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -38,46 +26,15 @@ import {
 	secretStorage,
 } from '@/lib/storage';
 import { formatDateTime } from '@/lib/time';
-import { cn } from '@/lib/utils';
-
-function ViewSecretSkeleton() {
-	const { t } = useI18n();
-	return (
-		<div className="page-shell mx-auto max-w-5xl" aria-busy="true">
-			<span className="sr-only">{t('common.loading')}</span>
-			<div className="page-intro mx-auto max-w-2xl pt-2 sm:pt-6">
-				<span className="page-kicker">Secred</span>
-				<div className="skeleton-line mx-auto h-12 w-48 sm:h-14" />
-				<div className="skeleton-line mx-auto h-5 w-56" />
-			</div>
-			<Card className="relative rounded-[2rem] text-left">
-				<CardContent className="grid gap-5 px-5 py-6 sm:px-7 sm:py-7">
-					<div className="grid gap-3">
-						<div className="skeleton-line h-4 w-24" />
-						<div className="skeleton-line h-4 w-3/4" />
-						<div className="skeleton-line h-4 w-2/3" />
-					</div>
-					<div className="skeleton-attachment">
-						<div className="skeleton-icon" />
-						<div className="grid flex-1 gap-2">
-							<div className="skeleton-line h-3 w-32" />
-							<div className="skeleton-line h-4 w-48 max-w-full" />
-						</div>
-						<div className="skeleton-line hidden h-9 w-40 sm:block" />
-					</div>
-				</CardContent>
-			</Card>
-			<div className="flex justify-center border-t border-border/40 pt-6">
-				<div className="skeleton-line h-11 w-[6.25rem] rounded-2xl" />
-			</div>
-		</div>
-	);
-}
+import './secret-pages.css';
 
 export function ViewSecret() {
-	const { t } = useI18n();
-	const location = useLocation();
-	const accessKey = location.hash.slice(1);
+	const accessKey = useLocation().hash.slice(1);
+	return <SecretReader key={accessKey} accessKey={accessKey} />;
+}
+
+function SecretReader({ accessKey }: { accessKey: string }) {
+	const { locale, t } = useI18n();
 	const keyData = useMemo(
 		() => (isLegacyAccessKey(accessKey) ? getAccessKeyHashes(accessKey) : null),
 		[accessKey],
@@ -89,9 +46,13 @@ export function ViewSecret() {
 	const [passwordStatus, setPasswordStatus] = useState<
 		'idle' | 'valid' | 'invalid'
 	>('idle');
-	const [isDeleted, setIsDeleted] = useState(false);
-	const [isFound, setIsFound] = useState(false);
-	const [isLoading, setIsLoading] = useState(true);
+	const [deletedFrom, setDeletedFrom] = useState<'device' | 'cloud' | null>(
+		null,
+	);
+	const [openState, setOpenState] = useState<
+		'closed' | 'loading' | 'opened' | 'missing' | 'failed'
+	>('closed');
+	const [deleteError, setDeleteError] = useState(false);
 	const [isDecrypting, setIsDecrypting] = useState(false);
 	const [isDownloading, setIsDownloading] = useState(false);
 	const [attachmentBurnToken, setAttachmentBurnToken] = useState<
@@ -108,52 +69,39 @@ export function ViewSecret() {
 	const previewUrlForUnmountRef = useRef<string | null>(null);
 	previewUrlForUnmountRef.current = attachmentPreviewUrl;
 
-	useEffect(() => {
-		if (!keyData) {
-			setIsLoading(false);
-			return;
-		}
+	const openSecret = async () => {
+		if (!keyData || openState === 'loading') return;
+		setOpenState('loading');
 		const local = readLocalSecret(keyData.sid);
 		setLocalItem(local);
-		api
-			.getSecret(keyData.accessKeyHash2)
-			.then((response) => {
-				setItem(response.data);
-				setAttachmentBurnToken(response.attachmentBurnToken);
-				setIsFound(true);
-				if (!local) {
-					saveLocalSecret(
-						{
-							sid: keyData.sid,
-							keys: { accessKey },
-							isOwner: false,
-							hasPassword: response.data.isProtected,
-							isBurnable: response.data.isBurnable,
-							timestamp: Date.now(),
-							v: accessKey.slice(0, 1),
-						},
-						30 * 24 * 60 * 60,
-					);
-				}
-			})
-			.catch(() => {
-				setIsFound(false);
-				secretStorage().removeItem(getSecretStorageKey(keyData.sid));
-			})
-			.finally(() => setIsLoading(false));
-	}, [accessKey, keyData]);
-
-	useEffect(() => {
-		attachmentBytesRef.current = null;
-		attachmentFetchRef.current = null;
-		setAttachmentPreviewUrl((prev) => {
-			if (prev) {
-				URL.revokeObjectURL(prev);
+		try {
+			const response = await api.getSecret(keyData.accessKeyHash2);
+			setItem(response.data);
+			setAttachmentBurnToken(response.attachmentBurnToken);
+			setOpenState('opened');
+			if (!local) {
+				saveLocalSecret(
+					{
+						sid: keyData.sid,
+						keys: { accessKey },
+						isOwner: false,
+						hasPassword: response.data.isProtected,
+						isBurnable: response.data.isBurnable,
+						timestamp: Date.now(),
+						v: accessKey.slice(0, 1),
+					},
+					30 * 24 * 60 * 60,
+				);
 			}
-			return null;
-		});
-		setAttachmentPreviewState('idle');
-	}, [accessKey]);
+		} catch (error) {
+			if (error instanceof ApiRequestError && error.status === 404) {
+				setOpenState('missing');
+				secretStorage().removeItem(getSecretStorageKey(keyData.sid));
+			} else {
+				setOpenState('failed');
+			}
+		}
+	};
 
 	useEffect(() => {
 		return () => {
@@ -261,6 +209,9 @@ export function ViewSecret() {
 				}
 				setPasswordStatus('valid');
 				setParsed(parseDecryptedPayload(result.content));
+			} catch {
+				setPasswordStatus('invalid');
+				setParsed(null);
 			} finally {
 				setIsDecrypting(false);
 			}
@@ -313,7 +264,7 @@ export function ViewSecret() {
 		if (keyData) {
 			secretStorage().removeItem(getSecretStorageKey(keyData.sid));
 		}
-		setIsDeleted(true);
+		setDeletedFrom('device');
 	};
 
 	const deleteFromCloud = async () => {
@@ -323,230 +274,198 @@ export function ViewSecret() {
 		if (!window.confirm(t('view.burn_confirm'))) {
 			return;
 		}
-		await api.deleteSecret(
-			keyData.accessKeyHash2,
-			getManageKeyHash(localItem.keys.manageKey),
-		);
-		deleteFromDevice();
+		try {
+			setDeleteError(false);
+			await api.deleteSecret(
+				keyData.accessKeyHash2,
+				getManageKeyHash(localItem.keys.manageKey),
+			);
+			deleteFromDevice();
+			setDeletedFrom('cloud');
+		} catch {
+			setDeleteError(true);
+		}
 	};
 
-	const showPreloadSkeleton =
-		isLoading ||
-		isDecrypting ||
-		(item !== null &&
-			!item.isProtected &&
-			!parsed &&
-			passwordStatus === 'idle');
-
-	if (showPreloadSkeleton) {
-		return <ViewSecretSkeleton />;
-	}
-
-	if (isDeleted) {
+	if (!keyData || openState === 'missing' || deletedFrom) {
 		return (
-			<div className="page-shell mx-auto max-w-lg pb-12 pt-2 sm:pt-6">
-				<div className="page-intro mx-auto max-w-md">
-					<span className="page-kicker">Secred</span>
-					<h1 className="page-title">{t('view.deleted_title')}</h1>
-					<p className="page-subtitle">{t('view.deleted_subtitle')}</p>
+			<div className="secret-route">
+				<header className="secret-heading">
+					<h1 className="page-title">
+						{t(
+							deletedFrom === 'cloud'
+								? 'view.cloud_deleted_title'
+								: deletedFrom === 'device'
+									? 'view.deleted_title'
+									: 'view.not_found_title',
+						)}
+					</h1>
+					<p>
+						{t(
+							deletedFrom === 'cloud'
+								? 'view.cloud_deleted_hint'
+								: deletedFrom === 'device'
+									? 'view.deleted_subtitle'
+									: 'view.not_found_subtitle',
+						)}
+					</p>
+				</header>
+				<div>
+					<Button asChild>
+						<Link to="/">{t('view.not_found_cta')}</Link>
+					</Button>
 				</div>
-				<Card
-					className={cn(
-						'mx-auto mt-8 w-full overflow-hidden rounded-[1.75rem] border-border/80',
-						'shadow-[0_22px_48px_hsl(var(--shadow-color)/0.08)]',
-					)}
-				>
-					<div
-						className="h-1 w-full bg-gradient-to-r from-primary/50 via-primary to-primary/60"
-						aria-hidden
-					/>
-					<CardContent className="flex flex-col items-center gap-8 px-6 py-12 sm:px-10">
-						<div className="flex size-16 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20">
-							<CheckCircle2 className="size-9" strokeWidth={1.75} />
-						</div>
-						<Button variant="outline" className="rounded-xl" asChild>
-							<Link to="/">{t('view.not_found_cta')}</Link>
-						</Button>
-					</CardContent>
-				</Card>
 			</div>
 		);
 	}
 
-	if (!isFound || !item) {
+	if (!item) {
 		return (
-			<div className="page-shell mx-auto max-w-lg pb-12 pt-2 sm:pt-6">
-				<div className="page-intro mx-auto max-w-md">
-					<span className="page-kicker">Secred</span>
-					<h1 className="page-title">{t('view.not_found_title')}</h1>
-					<p className="page-subtitle">{t('view.not_found_subtitle')}</p>
-				</div>
-				<Card
-					className={cn(
-						'mx-auto mt-8 w-full overflow-hidden rounded-[1.75rem] border-border/80',
-						'shadow-[0_22px_48px_hsl(var(--shadow-color)/0.08)]',
-					)}
-				>
-					<div
-						className="h-1 w-full bg-gradient-to-r from-muted-foreground/25 via-border to-muted-foreground/20"
-						aria-hidden
-					/>
-					<CardContent className="flex flex-col items-center gap-8 px-6 py-12 sm:px-10">
-						<div className="flex size-16 items-center justify-center rounded-2xl bg-muted/40 text-muted-foreground ring-1 ring-border/80">
-							<CloudOff className="size-8" strokeWidth={1.5} />
-						</div>
-						<Button className="rounded-xl" asChild>
-							<Link to="/">{t('view.not_found_cta')}</Link>
+			<div className="secret-route">
+				<header className="secret-heading">
+					<h1 className="page-title">{t('view.received_title')}</h1>
+				</header>
+				<section className="secret-panel" aria-labelledby="open-heading">
+					<h2 className="secret-label" id="open-heading">
+						<MailOpen aria-hidden />
+						{t('view.before_open')}
+					</h2>
+					<p className="secret-detail">{t('view.open_hint')}</p>
+					<div>
+						<Button
+							type="button"
+							disabled={openState === 'loading'}
+							onClick={() => void openSecret()}
+						>
+							{t(openState === 'loading' ? 'common.loading' : 'view.open')}
 						</Button>
-					</CardContent>
-				</Card>
+					</div>
+					{openState === 'failed' && (
+						<p className="secret-error" role="alert">
+							{t('view.load_failed')}
+						</p>
+					)}
+				</section>
 			</div>
 		);
 	}
-
-	const showSecretBody =
-		parsed && (parsed.text.trim().length > 0 || parsed.attachment);
-	const hasSecretText = Boolean(parsed?.text.trim().length);
 
 	return (
-		<div className="page-shell mx-auto max-w-5xl">
-			<div className="page-intro mx-auto max-w-2xl pt-2 sm:pt-6">
-				<span className="page-kicker">Secred</span>
+		<div className="secret-route">
+			<header className="secret-heading">
 				<h1 className="page-title">{t('common.secret')}</h1>
-				<p className="page-subtitle">
-					{t('view.created_at')}: {formatDateTime(item.creationDate)}
+				<p>
+					{t('view.created_at')}{' '}
+					<time dateTime={item.creationDate}>
+						{formatDateTime(item.creationDate, locale)}
+					</time>
 				</p>
-			</div>
-			{showSecretBody ? (
-				<div className="view-secret-stack">
-					{item.isBurnable ? (
-						<span className="view-burn-badge">{t('view.burned')}!</span>
-					) : null}
-					{hasSecretText ? (
-						<Card className="view-note-card text-left">
-							<CardContent className="px-5 py-6 sm:px-7 sm:py-7">
-								<MarkdownContent>{parsed.text}</MarkdownContent>
-							</CardContent>
-						</Card>
-					) : null}
-					{parsed?.attachment ? (
-						<section
-							className={cn(
-								'view-attachment-island',
-								!hasSecretText && 'view-attachment-island--solo',
-							)}
-							aria-label={t('view.attachment')}
-						>
-							<SecretAttachmentCard
-								name={parsed.attachment.name}
-								mime={parsed.attachment.mime}
-								size={parsed.attachment.size}
-								previewUrl={attachmentPreviewUrl}
-								previewLoading={attachmentPreviewState === 'loading'}
-								previewError={attachmentPreviewState === 'error'}
-								isImage={isPreviewableImageMime(parsed.attachment.mime)}
-								burnableImagePending={
-									item.isBurnable &&
-									isPreviewableImageMime(parsed.attachment.mime) &&
-									!attachmentPreviewUrl &&
-									attachmentPreviewState !== 'loading' &&
-									attachmentPreviewState !== 'error'
-								}
-								onDownload={() => void downloadAttachment()}
-								disabled={isDownloading}
-								downloading={isDownloading}
-							/>
-						</section>
-					) : null}
-				</div>
-			) : (
-				<Card className="mx-auto w-full max-w-3xl rounded-[2rem]">
-					<CardHeader className="gap-4">
-						<div className="flex items-center gap-3">
-							<div className="flex size-12 items-center justify-center rounded-[1.4rem] bg-accent/75 text-accent-foreground">
-								<LockKeyhole className="size-5" />
-							</div>
-							<div className="grid gap-1">
-								<span className="section-label">{t('view.unlock')}</span>
-								<CardTitle className="text-2xl">
-									{t('view.passphrase')}
-								</CardTitle>
-							</div>
-						</div>
-					</CardHeader>
-					<CardContent>
-						<form
-							className="grid gap-3"
-							onSubmit={(event) => {
-								event.preventDefault();
-								void runUnlock(password);
-							}}
-						>
-							<div className="flex flex-col gap-3 sm:flex-row">
-								<PasswordInput
-									className="min-w-0 flex-1"
-									autoFocus
-									autoComplete="current-password"
-									placeholder={t('view.passphrase')}
-									value={password}
-									aria-invalid={passwordStatus === 'invalid'}
-									onChange={(event) => {
-										setPassword(event.target.value);
-										setPasswordStatus('idle');
-									}}
-								/>
-								<Button type="submit" className="sm:min-w-36">
-									{t('view.unlock')}
-								</Button>
-							</div>
-							{passwordStatus === 'invalid' ? (
-								<p className="text-left text-sm text-destructive">
-									{t('common.error')}
-								</p>
-							) : null}
-						</form>
-					</CardContent>
-				</Card>
+			</header>
+			{item.isBurnable && (
+				<p className="secret-burn" role="status">
+					<Flame aria-hidden />
+					{t('view.burned')}
+				</p>
 			)}
-			<footer className="mx-auto mt-8 flex max-w-5xl justify-center border-t border-border/40 pt-6 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
-				<div className="inline-flex items-center gap-0.5 rounded-2xl border border-border/70 bg-muted/25 p-1 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)] backdrop-blur-[2px]">
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								type="button"
-								variant="ghost"
-								className="h-10 w-10 rounded-[0.65rem] p-0 text-muted-foreground hover:bg-background/90 hover:text-foreground [&_svg]:size-[1.15rem]"
-								onClick={deleteFromDevice}
-								aria-label={t('view.delete')}
-							>
-								<XCircle aria-hidden />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent side="top">{t('view.delete')}</TooltipContent>
-					</Tooltip>
-					{localItem?.keys.manageKey ? (
-						<>
-							<span
-								className="mx-0.5 h-5 w-px shrink-0 bg-border/70"
-								aria-hidden
-							/>
-							<Tooltip>
-								<TooltipTrigger asChild>
-									<Button
-										type="button"
-										variant="ghost"
-										className="h-10 w-10 rounded-[0.65rem] p-0 text-muted-foreground hover:bg-destructive/12 hover:text-destructive [&_svg]:size-[1.15rem]"
-										onClick={() => void deleteFromCloud()}
-										aria-label={t('view.burn')}
-									>
-										<Trash2 aria-hidden />
-									</Button>
-								</TooltipTrigger>
-								<TooltipContent side="top">{t('view.burn')}</TooltipContent>
-							</Tooltip>
-						</>
-					) : null}
+			{parsed ? (
+				<>
+					{parsed.text.trim() && (
+						<section
+							className="secret-panel secret-message"
+							aria-label={t('common.secret')}
+						>
+							<MarkdownContent>{parsed.text}</MarkdownContent>
+						</section>
+					)}
+					{parsed.attachment && (
+						<SecretAttachmentCard
+							name={parsed.attachment.name}
+							mime={parsed.attachment.mime}
+							size={parsed.attachment.size}
+							previewUrl={attachmentPreviewUrl}
+							previewLoading={attachmentPreviewState === 'loading'}
+							previewError={attachmentPreviewState === 'error'}
+							isImage={isPreviewableImageMime(parsed.attachment.mime)}
+							burnableImagePending={
+								item.isBurnable &&
+								!attachmentPreviewUrl &&
+								attachmentPreviewState === 'idle'
+							}
+							onDownload={() => void downloadAttachment()}
+							disabled={isDownloading}
+							downloading={isDownloading}
+						/>
+					)}
+				</>
+			) : item.isProtected ? (
+				<form
+					className="secret-panel"
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (!isDecrypting) void runUnlock(password);
+					}}
+				>
+					<label htmlFor="unlock-secret" className="secret-label">
+						<LockKeyhole aria-hidden />
+						{t('view.passphrase')}
+					</label>
+					<div className="secret-input-row">
+						<PasswordInput
+							id="unlock-secret"
+							autoComplete="current-password"
+							required
+							disabled={isDecrypting}
+							value={password}
+							aria-invalid={passwordStatus === 'invalid'}
+							aria-describedby={
+								passwordStatus === 'invalid' ? 'unlock-error' : undefined
+							}
+							onChange={(event) => {
+								setPassword(event.target.value);
+								setPasswordStatus('idle');
+							}}
+						/>
+						<Button type="submit" disabled={isDecrypting}>
+							{t(isDecrypting ? 'common.loading' : 'view.unlock')}
+						</Button>
+					</div>
+					{passwordStatus === 'invalid' && (
+						<p className="secret-error" id="unlock-error" role="alert">
+							{t('view.unlock_error')}
+						</p>
+					)}
+				</form>
+			) : (
+				<p className="secret-panel" role="status">
+					{t(
+						passwordStatus === 'invalid'
+							? 'view.decrypt_error'
+							: 'common.loading',
+					)}
+				</p>
+			)}
+			<footer className="secret-device">
+				<div className="secret-actions">
+					<Button type="button" variant="outline" onClick={deleteFromDevice}>
+						<XCircle aria-hidden />
+						{t('view.delete')}
+					</Button>
+					{localItem?.keys.manageKey && (
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => void deleteFromCloud()}
+						>
+							<Trash2 aria-hidden />
+							{t('view.burn')}
+						</Button>
+					)}
 				</div>
+				{deleteError && (
+					<p className="secret-error" role="alert">
+						{t('view.delete_error')}
+					</p>
+				)}
 			</footer>
 		</div>
 	);

@@ -6,7 +6,7 @@ import {
 } from '../apps/frontend/src/lib/markdown-toolbar-actions';
 
 const styles = await Bun.file(
-	new URL('../apps/frontend/src/styles.css', import.meta.url),
+	new URL('../apps/frontend/src/composer.css', import.meta.url),
 ).text();
 
 describe('mobile formatting actions', () => {
@@ -33,15 +33,18 @@ describe('mobile formatting actions', () => {
 		).toEqual(new Set(ALL_TOOLBAR_ACTIONS));
 	});
 
-	test('stacks narrow editor chrome before controls can overlap', () => {
-		expect(styles).toContain(`@media (max-width: 399px) {
-	.secret-editor-field__chrome {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.editor-mode-switch {
-		justify-self: end;
-	}
-}`);
+	test('keeps the compact toolbar visible below a wrapping message header on mobile', () => {
+		const mobileStyles = styles.slice(
+			styles.indexOf('@media (max-width: 639px)'),
+		);
+		expect(mobileStyles).toMatch(
+			/\.markdown-toolbar__compact\s*\{\s*display: flex;/,
+		);
+		expect(mobileStyles).toMatch(
+			/\.markdown-toolbar__full\s*\{\s*display: none;/,
+		);
+		expect(styles).toMatch(
+			/\.compose-editor-heading\s*\{[^}]*flex-wrap: wrap;/,
+		);
 	});
 });

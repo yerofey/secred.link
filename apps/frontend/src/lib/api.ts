@@ -9,6 +9,12 @@ import {
 	type MetricsResponse,
 } from '@secred/shared';
 
+export class ApiRequestError extends Error {
+	constructor(readonly status: number) {
+		super(`Request failed with ${status}`);
+	}
+}
+
 const requestJson = async <T>(input: RequestInfo | URL, init?: RequestInit) => {
 	const response = await fetch(input, {
 		...init,
@@ -18,7 +24,7 @@ const requestJson = async <T>(input: RequestInfo | URL, init?: RequestInit) => {
 		},
 	});
 	if (!response.ok) {
-		throw new Error(`Request failed with ${response.status}`);
+		throw new ApiRequestError(response.status);
 	}
 	return (await response.json()) as T;
 };
