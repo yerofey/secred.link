@@ -169,6 +169,8 @@ PRs share the `secred-attachments-preview` R2 bucket and rate-limit namespace `1
 
 Previews use a dedicated Workers Builds deployment token. Cloudflare's Workers Scripts permission is account-scoped for this user token, so preview builds are for trusted branches in this repository. Leave the preview build variables and secrets empty. The preview runtime omits `METRICS_TOKEN` and `MIGRATION_TOKEN`, so authenticated metrics access, metrics seeding, and legacy imports are disabled by default. To exercise those endpoints, set a test-only secret on the individual preview with `bun x wrangler preview secret put <NAME> --name <branch>`. Production custom-domain rules are outside the scope of the preview URL.
 
+To smoke-test a preview, check that `/api/health` returns `environment: "preview"`. Open the preview homepage, then create a synthetic secret with a small attachment, open the share link, download the file, and delete the secret using its manage link. The app uses the current origin and the shared encryption constant, so the preview does not need the `APP_URL` or `TEST_STRING` runtime variables.
+
 ### Self-hosting
 
 To run your own Worker on Cloudflare (separate account, buckets, and rate-limit namespace), follow **[SELF_HOSTING.md](./SELF_HOSTING.md)**. Before deploy, run `bun run selfhost:check` to catch common `wrangler.jsonc` mistakes.
